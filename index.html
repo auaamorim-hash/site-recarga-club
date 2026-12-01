@@ -1499,6 +1499,15 @@
         cursor: pointer;
       }
 
+      .quote-card-controls {
+        display: grid;
+        gap: 8px;
+      }
+
+      .quote-card-installments {
+        gap: 5px;
+      }
+
       .quote-card-option:has(input:checked) {
         border-color: rgba(254, 195, 43, 0.72);
         background: rgba(254, 195, 43, 0.1);
@@ -4325,10 +4334,16 @@
                     <label for="quotePressName">Nome da prensa (opcional)</label>
                     <input id="quotePressName" type="text" autocomplete="off" placeholder="Ex.: Dillon XL 750" />
                   </div>
-                  <label class="quote-card-option" for="quoteUseCard">
-                    <input id="quoteUseCard" type="checkbox" />
-                    <span>Condição no cartão<small>Até 21x sem juros</small></span>
-                  </label>
+                  <div class="quote-card-controls">
+                    <label class="quote-card-option" for="quoteUseCard">
+                      <input id="quoteUseCard" type="checkbox" />
+                      <span>Condição no cartão<small>Selecione de 1x a 18x</small></span>
+                    </label>
+                    <div id="quoteCardInstallmentsRow" class="field quote-card-installments hidden">
+                      <label for="quoteCardInstallments">Parcelas</label>
+                      <select id="quoteCardInstallments"></select>
+                    </div>
+                  </div>
                 </div>
                 <textarea id="quoteResult" placeholder="A mensagem do orçamento aparece aqui..."></textarea>
                 <div class="copy-row quote-primary-actions">
@@ -5320,7 +5335,7 @@
         "shareCanvas", "downloadImage", "investmentValue", "monthlyQty", "monthlySave", "breakEvenQty", "paybackShort", "paybackText",
         "copyOcrText", "ocrFilterCpf", "ocrFilterName", "ocrImage", "pasteOcrImage", "ocrPasteZone", "ocrResult",
         "imageToolsTitle", "imageToolTabExtract", "imageToolTabEdit", "imageToolPanelExtract", "imageToolPanelEdit",
-        "quotePasteZone", "quotePressName", "quoteUseCard", "quoteResult", "copyQuoteMessage", "quoteInstallmentsButton", "quoteInstallmentsPreview",
+        "quotePasteZone", "quotePressName", "quoteUseCard", "quoteCardInstallmentsRow", "quoteCardInstallments", "quoteResult", "copyQuoteMessage", "quoteInstallmentsButton", "quoteInstallmentsPreview",
         "quoteCommissionToggle", "quoteCommissionPanel", "quoteCommissionPayment", "quoteCommissionInstallmentsRow", "quoteCommissionInstallments", "quoteCommissionDiscount",
         "quoteCommissionValue", "quoteCommissionRate", "quoteCommissionDetailsButton",
         "dealSaverDetectedProduct", "dealSaverProductType", "dealSaverBrand", "dealSaverPayment", "dealSaverValue", "dealSaverAppliedDiscount", "dealSaverFreeFreight", "dealSaverEntry", "dealSaverResult", "dealSaverPolicyTable",
@@ -5564,7 +5579,7 @@
         { tab: "report", target: "#pasteOcrImage", title: "Extrair texto de uma imagem", detail: "Ler CPF ou nome de um print", category: "Ferramentas", terms: "ocr copiar print foto cpf nome documento imagem leitura" },
         { tab: "report", target: "#quotePasteZone", title: "Gerar mensagem para cliente", detail: "Colar ou arrastar orçamento PDF; calcula 10% no Pix", category: "Mensagem de orçamento", terms: "orçamento orcamento pdf proposta cotação cotacao cliente whatsapp pix a vista desconto mensagem 10 porcento" },
         { tab: "report", target: "#copyQuoteMessage", title: "Copiar mensagem de orçamento", detail: "Copiar o texto pronto para enviar", category: "Mensagem de orçamento", terms: "copiar enviar cliente whatsapp proposta texto" },
-        { tab: "report", target: "#quoteInstallmentsButton", title: "Simular parcelas do orçamento", detail: "Ver opções de 1x até 21x sem juros", category: "Mensagem de orçamento", terms: "parcelamento parcelas cartão credito 1x 12x 21x sem juros" },
+        { tab: "report", target: "#quoteInstallmentsButton", title: "Simular parcelas do orçamento", detail: "Ver opções de 1x até 18x sem juros", category: "Mensagem de orçamento", terms: "parcelamento parcelas cartão credito 1x 12x 18x sem juros" },
         { tab: "report", target: "#dealSaverProductType", title: "Proibido perder venda", detail: "Consultar desconto por produto, marca e parcelas", category: "Negociação", terms: "desconto limite desconto máximo desconto maximo entrada boleto reservar pix cartão marca PCE produto parcelas preservar venda" },
         { tab: "report", target: "#inventoryPasteZone", imageTool: "edit", title: "Editar quantidade do print", detail: "Colar estoque e ajustar item ou variante", category: "Ferramentas", terms: "estoque imagem print editar quantidade calibre item variante acessório acessorio" },
         { tab: "carriers", target: "#carrierDdd", title: "Consultar transportadora por DDD", detail: "Ver opções de envio pela região", category: "Transportadoras", terms: "frete envio transportadora ddd região estado mapa" },
@@ -5886,6 +5901,7 @@
         if (step.action === "copyQuote") {
           if (el.quotePressName) el.quotePressName.value = "";
           if (el.quoteUseCard) el.quoteUseCard.checked = false;
+          updateQuoteCardInstallmentsVisibility();
           if (el.quoteResult) el.quoteResult.value = UPDATE_TOUR_DEMO_MESSAGE;
           moveTourCursorToTarget(step.target, 88, 26);
           queueUpdateTour(() => {
@@ -5953,6 +5969,7 @@
           quoteResult: el.quoteResult?.value || "",
           quotePressName: el.quotePressName?.value || "",
           quoteUseCard: Boolean(el.quoteUseCard?.checked),
+          quoteCardInstallments: el.quoteCardInstallments?.value || "1",
           searchValue: el.globalSearchInput?.value || "",
           quoteValues: state.quoteValues ? { ...state.quoteValues } : null,
           quoteCommissionDiscountEdited: state.quoteCommissionDiscountEdited,
@@ -5986,6 +6003,8 @@
         if (el.quoteResult) el.quoteResult.value = state.updateTourSnapshot.quoteResult || "";
         if (el.quotePressName) el.quotePressName.value = state.updateTourSnapshot.quotePressName || "";
         if (el.quoteUseCard) el.quoteUseCard.checked = state.updateTourSnapshot.quoteUseCard;
+        if (el.quoteCardInstallments) el.quoteCardInstallments.value = state.updateTourSnapshot.quoteCardInstallments || "1";
+        updateQuoteCardInstallmentsVisibility();
         if (el.globalSearchInput) el.globalSearchInput.value = state.updateTourSnapshot.searchValue || "";
         state.quoteValues = state.updateTourSnapshot.quoteValues;
         state.quoteCommissionDiscountEdited = state.updateTourSnapshot.quoteCommissionDiscountEdited;
@@ -8005,22 +8024,23 @@
         updateDealSaver();
       }
 
-      const QUOTE_INSTALLMENTS = 21;
+      const QUOTE_INSTALLMENTS = 18;
 
-      function buildQuoteMessage(values, pressName = "", useCard = false) {
+      function buildQuoteMessage(values, pressName = "", useCard = false, cardInstallments = 1) {
         const subtotal = Number(values.subtotal) || 0;
         const freight = Number(values.freight) || 0;
         const total = Number(values.total) || 0;
         if (!subtotal || !total) return "";
 
         const safePressName = String(pressName || "").trim().replace(/\s+/g, " ");
+        const selectedInstallments = Math.min(QUOTE_INSTALLMENTS, Math.max(1, Math.trunc(Number(cardInstallments) || 1)));
         const lines = [];
         if (safePressName) lines.push(`*${safePressName}*`, "");
         if (useCard) {
           lines.push(
             "*PREÇO NO CARTÃO DE CRÉDITO*",
             `*${formatCurrencyCompact(total)}*`,
-            `Em até ${QUOTE_INSTALLMENTS}x sem juros de ${formatInstallmentCurrency(total / QUOTE_INSTALLMENTS)}`
+            `Em ${selectedInstallments}x sem juros de ${formatInstallmentCurrency(total / selectedInstallments)}`
           );
         } else {
           const cash = subtotal * 0.90 + freight;
@@ -8073,10 +8093,14 @@
 
       function refreshQuoteMessage() {
         if (!state.quoteValues) return;
-        const message = buildQuoteMessage(state.quoteValues, el.quotePressName.value, el.quoteUseCard.checked);
+        const message = buildQuoteMessage(state.quoteValues, el.quotePressName.value, el.quoteUseCard.checked, el.quoteCardInstallments.value);
         if (message) el.quoteResult.value = message;
         renderQuoteInstallments(false);
         updateQuoteCommissionCalculator();
+      }
+
+      function updateQuoteCardInstallmentsVisibility() {
+        el.quoteCardInstallmentsRow.classList.toggle("hidden", !el.quoteUseCard.checked);
       }
 
       async function readQuoteTextFromImage(file) {
@@ -8193,6 +8217,8 @@
         }
 
         el.quoteUseCard.checked = false;
+        el.quoteCardInstallments.value = "1";
+        updateQuoteCardInstallmentsVisibility();
         state.quoteValues = values;
         state.quoteCommissionDiscountEdited = false;
         state.quoteCommissionOpen = false;
@@ -9762,8 +9788,8 @@
         };
       }
 
-      function populateCommissionInstallments(select) {
-        select.innerHTML = Array.from({ length: 21 }, (_, index) => {
+      function populateCommissionInstallments(select, maxInstallments = 21) {
+        select.innerHTML = Array.from({ length: maxInstallments }, (_, index) => {
           const installments = index + 1;
           return `<option value="${installments}">${installments}x</option>`;
         }).join("");
@@ -10371,6 +10397,7 @@
       populateCommissionInstallments(el.commissionInstallments);
       populateCommissionInstallments(el.commissionSplitCardInstallments);
       populateCommissionInstallments(el.quoteCommissionInstallments);
+      populateCommissionInstallments(el.quoteCardInstallments, QUOTE_INSTALLMENTS);
       el.commissionDiscount.addEventListener("input", updateCommissionCalculator);
       el.commissionDiscount.addEventListener("blur", () => {
         if (el.commissionDiscount.value.trim()) {
@@ -10404,7 +10431,11 @@
         updateQuoteCommissionCalculator();
       });
       el.quotePressName.addEventListener("input", refreshQuoteMessage);
-      el.quoteUseCard.addEventListener("change", refreshQuoteMessage);
+      el.quoteUseCard.addEventListener("change", () => {
+        updateQuoteCardInstallmentsVisibility();
+        refreshQuoteMessage();
+      });
+      el.quoteCardInstallments.addEventListener("change", refreshQuoteMessage);
 
       el.ddd.addEventListener("input", findAndCalculate);
       el.caliber.addEventListener("change", findAndCalculate);

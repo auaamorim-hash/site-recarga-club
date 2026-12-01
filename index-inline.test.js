@@ -71,7 +71,7 @@ test("simulação de 19/10/2026 atualiza custos e munição industrial dos quatr
 });
 
 test("mensagem do orçamento começa no Pix e alterna para cartão com nome opcional", () => {
-  const start = html.indexOf("      const QUOTE_INSTALLMENTS = 21;");
+  const start = html.indexOf("      const QUOTE_INSTALLMENTS = 18;");
   const end = html.indexOf("\n      function buildQuoteInstallmentsHtml", start);
   assert.ok(start >= 0 && end > start);
   const sandbox = {
@@ -92,14 +92,38 @@ test("mensagem do orçamento começa no Pix e alterna para cartão com nome opci
     "*Dillon XL 750*\n\n*⚫🟡 PREÇO NO PIX*\n*R$ 950,00*"
   );
   assert.equal(
-    sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }, "Dillon XL 750", true),
-    "*Dillon XL 750*\n\n*PREÇO NO CARTÃO DE CRÉDITO*\n*R$ 1300,00*\nEm até 21x sem juros de R$ 61,90"
+    sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }, "Dillon XL 750", true, 6),
+    "*Dillon XL 750*\n\n*PREÇO NO CARTÃO DE CRÉDITO*\n*R$ 1300,00*\nEm 6x sem juros de R$ 216,66"
+  );
+  assert.match(
+    sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }, "", true, 21),
+    /Em 18x sem juros de R\$ 72,22/
   );
   assert.match(html, /id="quoteUseCard" type="checkbox"\s*\/>/);
   assert.doesNotMatch(html.match(/<input id="quoteUseCard"[^>]*>/)?.[0] || "", /checked/);
+  assert.match(html, /id="quoteCardInstallmentsRow" class="field quote-card-installments hidden"/);
+  assert.match(html, /populateCommissionInstallments\(el\.quoteCardInstallments, QUOTE_INSTALLMENTS\)/);
+  assert.match(html, /const QUOTE_INSTALLMENTS = 18/);
   assert.match(html, /id="quotePressName"/);
   assert.match(html, /el\.quotePressName\.addEventListener\("input", refreshQuoteMessage\)/);
-  assert.match(html, /el\.quoteUseCard\.addEventListener\("change", refreshQuoteMessage\)/);
+  assert.match(html, /el\.quoteUseCard\.addEventListener\("change", \(\) => \{[\s\S]*updateQuoteCardInstallmentsVisibility\(\);[\s\S]*refreshQuoteMessage\(\);/);
+  assert.match(html, /el\.quoteCardInstallments\.addEventListener\("change", refreshQuoteMessage\)/);
+});
+
+test("seletor de parcelas do orçamento oferece de 1x a 18x", () => {
+  const start = html.indexOf("      function populateCommissionInstallments(");
+  const end = html.indexOf("\n      function renderCommissionRulesTable", start);
+  assert.ok(start >= 0 && end > start);
+  const sandbox = {};
+  vm.runInNewContext([
+    html.slice(start, end),
+    "globalThis.populate = populateCommissionInstallments;"
+  ].join("\n"), sandbox);
+  const select = { innerHTML: "" };
+  sandbox.populate(select, 18);
+  const options = [...select.innerHTML.matchAll(/<option value="(\d+)">(\d+)x<\/option>/g)];
+  assert.equal(options.length, 18);
+  assert.deepEqual(options.map(([, value]) => Number(value)), Array.from({ length: 18 }, (_, index) => index + 1));
 });
 
 test("orçamento preenche produto, tipo, marca, pagamento, base e desconto no Proibido perder venda", () => {
