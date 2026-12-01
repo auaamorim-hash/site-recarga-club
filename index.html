@@ -1478,6 +1478,53 @@
         background: rgba(254, 195, 43, 0.07);
       }
 
+      .quote-message-options {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(220px, auto);
+        align-items: end;
+        gap: 10px;
+        margin: 10px 0;
+      }
+
+      .quote-card-option {
+        display: flex;
+        min-height: 50px;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.04);
+        cursor: pointer;
+      }
+
+      .quote-card-option:has(input:checked) {
+        border-color: rgba(254, 195, 43, 0.72);
+        background: rgba(254, 195, 43, 0.1);
+      }
+
+      .quote-card-option input {
+        width: 18px;
+        min-height: 18px;
+        flex: 0 0 18px;
+        accent-color: var(--yellow);
+      }
+
+      .quote-card-option span {
+        display: grid;
+        gap: 2px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-transform: none;
+      }
+
+      .quote-card-option small {
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 400;
+      }
+
       .quote-installments-panel.hidden {
         display: none;
       }
@@ -1823,6 +1870,10 @@
       }
 
       @media (max-width: 560px) {
+        .quote-message-options {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
         .quote-commission-summary {
           align-items: flex-start;
           flex-direction: column;
@@ -4269,6 +4320,16 @@
                 <div class="panel ocr-box">
                 <h3>Mensagem de orçamento</h3>
                 <button id="quotePasteZone" class="btn ghost image-paste-button quote-drop-zone" type="button">Colar ou arrastar orçamento/PDF</button>
+                <div class="quote-message-options">
+                  <div class="field">
+                    <label for="quotePressName">Nome da prensa (opcional)</label>
+                    <input id="quotePressName" type="text" autocomplete="off" placeholder="Ex.: Dillon XL 750" />
+                  </div>
+                  <label class="quote-card-option" for="quoteUseCard">
+                    <input id="quoteUseCard" type="checkbox" />
+                    <span>Condição no cartão<small>Até 21x sem juros</small></span>
+                  </label>
+                </div>
                 <textarea id="quoteResult" placeholder="A mensagem do orçamento aparece aqui..."></textarea>
                 <div class="copy-row quote-primary-actions">
                   <button id="copyQuoteMessage" class="btn" type="button">Copiar orçamento</button>
@@ -5259,7 +5320,7 @@
         "shareCanvas", "downloadImage", "investmentValue", "monthlyQty", "monthlySave", "breakEvenQty", "paybackShort", "paybackText",
         "copyOcrText", "ocrFilterCpf", "ocrFilterName", "ocrImage", "pasteOcrImage", "ocrPasteZone", "ocrResult",
         "imageToolsTitle", "imageToolTabExtract", "imageToolTabEdit", "imageToolPanelExtract", "imageToolPanelEdit",
-        "quotePasteZone", "quoteResult", "copyQuoteMessage", "quoteInstallmentsButton", "quoteInstallmentsPreview",
+        "quotePasteZone", "quotePressName", "quoteUseCard", "quoteResult", "copyQuoteMessage", "quoteInstallmentsButton", "quoteInstallmentsPreview",
         "quoteCommissionToggle", "quoteCommissionPanel", "quoteCommissionPayment", "quoteCommissionInstallmentsRow", "quoteCommissionInstallments", "quoteCommissionDiscount",
         "quoteCommissionValue", "quoteCommissionRate", "quoteCommissionDetailsButton",
         "dealSaverDetectedProduct", "dealSaverProductType", "dealSaverBrand", "dealSaverPayment", "dealSaverValue", "dealSaverAppliedDiscount", "dealSaverFreeFreight", "dealSaverEntry", "dealSaverResult", "dealSaverPolicyTable",
@@ -5350,7 +5411,7 @@
         }
       ];
 
-      const UPDATE_TOUR_DEMO_MESSAGE = `*⚫🟡 PREÇO BLACK NO PIX*
+      const UPDATE_TOUR_DEMO_MESSAGE = `*⚫🟡 PREÇO NO PIX*
 *R$ 9.200,00*`;
 
       const columns = {
@@ -5823,6 +5884,8 @@
           return;
         }
         if (step.action === "copyQuote") {
+          if (el.quotePressName) el.quotePressName.value = "";
+          if (el.quoteUseCard) el.quoteUseCard.checked = false;
           if (el.quoteResult) el.quoteResult.value = UPDATE_TOUR_DEMO_MESSAGE;
           moveTourCursorToTarget(step.target, 88, 26);
           queueUpdateTour(() => {
@@ -5888,6 +5951,8 @@
         if (state.updateTourSnapshot) return;
         state.updateTourSnapshot = {
           quoteResult: el.quoteResult?.value || "",
+          quotePressName: el.quotePressName?.value || "",
+          quoteUseCard: Boolean(el.quoteUseCard?.checked),
           searchValue: el.globalSearchInput?.value || "",
           quoteValues: state.quoteValues ? { ...state.quoteValues } : null,
           quoteCommissionDiscountEdited: state.quoteCommissionDiscountEdited,
@@ -5919,6 +5984,8 @@
       function restoreUpdateTourSnapshot() {
         if (!state.updateTourSnapshot) return;
         if (el.quoteResult) el.quoteResult.value = state.updateTourSnapshot.quoteResult || "";
+        if (el.quotePressName) el.quotePressName.value = state.updateTourSnapshot.quotePressName || "";
+        if (el.quoteUseCard) el.quoteUseCard.checked = state.updateTourSnapshot.quoteUseCard;
         if (el.globalSearchInput) el.globalSearchInput.value = state.updateTourSnapshot.searchValue || "";
         state.quoteValues = state.updateTourSnapshot.quoteValues;
         state.quoteCommissionDiscountEdited = state.updateTourSnapshot.quoteCommissionDiscountEdited;
@@ -7940,17 +8007,26 @@
 
       const QUOTE_INSTALLMENTS = 21;
 
-      function buildQuoteMessage(values) {
+      function buildQuoteMessage(values, pressName = "", useCard = false) {
         const subtotal = Number(values.subtotal) || 0;
         const freight = Number(values.freight) || 0;
         const total = Number(values.total) || 0;
         if (!subtotal || !total) return "";
 
-        const cash = subtotal * 0.90 + freight;
-        return [
-          "*⚫🟡 PREÇO BLACK NO PIX*",
-          `*${formatCurrencyCompact(cash)}*`
-        ].join("\n");
+        const safePressName = String(pressName || "").trim().replace(/\s+/g, " ");
+        const lines = [];
+        if (safePressName) lines.push(`*${safePressName}*`, "");
+        if (useCard) {
+          lines.push(
+            "*PREÇO NO CARTÃO DE CRÉDITO*",
+            `*${formatCurrencyCompact(total)}*`,
+            `Em até ${QUOTE_INSTALLMENTS}x sem juros de ${formatInstallmentCurrency(total / QUOTE_INSTALLMENTS)}`
+          );
+        } else {
+          const cash = subtotal * 0.90 + freight;
+          lines.push("*⚫🟡 PREÇO NO PIX*", `*${formatCurrencyCompact(cash)}*`);
+        }
+        return lines.join("\n");
       }
 
       function buildQuoteInstallmentsHtml(values) {
@@ -7997,7 +8073,7 @@
 
       function refreshQuoteMessage() {
         if (!state.quoteValues) return;
-        const message = buildQuoteMessage(state.quoteValues);
+        const message = buildQuoteMessage(state.quoteValues, el.quotePressName.value, el.quoteUseCard.checked);
         if (message) el.quoteResult.value = message;
         renderQuoteInstallments(false);
         updateQuoteCommissionCalculator();
@@ -8109,13 +8185,14 @@
 
       function applyQuoteText(text) {
         const values = extractQuoteValues(text);
-        const message = buildQuoteMessage(values);
+        const message = buildQuoteMessage(values, el.quotePressName.value, false);
         if (!message) {
           resetQuoteFailure();
           showToast("Orçamento não identificado.");
           return false;
         }
 
+        el.quoteUseCard.checked = false;
         state.quoteValues = values;
         state.quoteCommissionDiscountEdited = false;
         state.quoteCommissionOpen = false;
@@ -10326,6 +10403,8 @@
         }
         updateQuoteCommissionCalculator();
       });
+      el.quotePressName.addEventListener("input", refreshQuoteMessage);
+      el.quoteUseCard.addEventListener("change", refreshQuoteMessage);
 
       el.ddd.addEventListener("input", findAndCalculate);
       el.caliber.addEventListener("change", findAndCalculate);

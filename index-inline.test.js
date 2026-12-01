@@ -70,12 +70,13 @@ test("simulação de 19/10/2026 atualiza custos e munição industrial dos quatr
   assert.equal(unrelated.espoleta, 1.2795);
 });
 
-test("mensagem do orçamento exibe somente o preço Black no Pix em negrito para WhatsApp", () => {
+test("mensagem do orçamento começa no Pix e alterna para cartão com nome opcional", () => {
   const start = html.indexOf("      const QUOTE_INSTALLMENTS = 21;");
   const end = html.indexOf("\n      function buildQuoteInstallmentsHtml", start);
   assert.ok(start >= 0 && end > start);
   const sandbox = {
-    formatCurrencyCompact: (value) => `R$ ${Number(value).toFixed(2).replace(".", ",")}`
+    formatCurrencyCompact: (value) => `R$ ${Number(value).toFixed(2).replace(".", ",")}`,
+    formatInstallmentCurrency: (value) => `R$ ${(Math.trunc(value * 100) / 100).toFixed(2).replace(".", ",")}`
   };
   vm.runInNewContext([
     html.slice(start, end),
@@ -84,9 +85,21 @@ test("mensagem do orçamento exibe somente o preço Black no Pix em negrito para
 
   assert.equal(
     sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }),
-    "*⚫🟡 PREÇO BLACK NO PIX*\n*R$ 950,00*"
+    "*⚫🟡 PREÇO NO PIX*\n*R$ 950,00*"
   );
-  assert.doesNotMatch(html, /id="quotePressName"|quotePressName\.addEventListener/);
+  assert.equal(
+    sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }, "  Dillon   XL 750 "),
+    "*Dillon XL 750*\n\n*⚫🟡 PREÇO NO PIX*\n*R$ 950,00*"
+  );
+  assert.equal(
+    sandbox.build({ subtotal: 1000, freight: 50, total: 1300 }, "Dillon XL 750", true),
+    "*Dillon XL 750*\n\n*PREÇO NO CARTÃO DE CRÉDITO*\n*R$ 1300,00*\nEm até 21x sem juros de R$ 61,90"
+  );
+  assert.match(html, /id="quoteUseCard" type="checkbox"\s*\/>/);
+  assert.doesNotMatch(html.match(/<input id="quoteUseCard"[^>]*>/)?.[0] || "", /checked/);
+  assert.match(html, /id="quotePressName"/);
+  assert.match(html, /el\.quotePressName\.addEventListener\("input", refreshQuoteMessage\)/);
+  assert.match(html, /el\.quoteUseCard\.addEventListener\("change", refreshQuoteMessage\)/);
 });
 
 test("orçamento preenche produto, tipo, marca, pagamento, base e desconto no Proibido perder venda", () => {
@@ -505,6 +518,8 @@ test("tutorial de atualização apresenta comissão e nova regra de desconto com
   assert.match(html, /action === "showDealSaverRules"/);
   assert.match(html, /dealSaverAppliedDiscount: el\.dealSaverAppliedDiscount/);
   assert.match(html, /el\.dealSaverFreeFreight\.value = state\.updateTourSnapshot\.dealSaverFreeFreight/);
+  assert.match(html, /\*⚫🟡 PREÇO NO PIX\*/);
+  assert.doesNotMatch(html, /PREÇO BLACK NO PIX/);
 });
 
 test("previsão de meta mensal e a trava antiga de elegibilidade PIX foram removidas", () => {
